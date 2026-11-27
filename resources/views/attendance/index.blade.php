@@ -61,26 +61,13 @@
         border-radius: 50%;
     }
 </style>
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 @endpush
 
-@push('scripts')
-<script>
-    // Google Maps API - Use a placeholder key if not configured
-    window.googleMapsApiKey = '{{ env('GOOGLE_MAPS_API_KEY', '') }}';
-
-    if (window.googleMapsApiKey) {
-        document.write('<script src="https://maps.googleapis.com/maps/api/js?key=' + window.googleMapsApiKey + '&callback=initMap" async defer><\/script>');
-    } else {
-        console.warn('Google Maps API key not configured. Map will not load.');
-        // Fallback - show error in map div
-        document.addEventListener('DOMContentLoaded', function() {
-            const mapDiv = document.getElementById('map');
-            if (mapDiv) {
-                mapDiv.innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100%; background: #f8f9fa; border-radius: 12px; padding: 2rem; text-align: center;"><div><i class="bi bi-exclamation-triangle" style="font-size: 3rem; color: #dc3545;"></i><p style="margin-top: 1rem; color: #666;">Google Maps API key not configured.<br>Please add GOOGLE_MAPS_API_KEY to your .env file.</p></div></div>';
-            }
-        });
-    }
-</script>
+@push('scripts)
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 @endpush
 
 @section('content')
@@ -367,58 +354,35 @@ function showLocationError(message) {
     }
 }
 
-// Initialize Google Map
+// Initialize Leaflet Map
 function initMap() {
-    const mapOptions = {
-        center: { lat: factoryLat, lng: factoryLng },
-        zoom: 16,
-        mapTypeId: 'roadmap',
-        styles: [
-            {
-                featureType: 'poi',
-                elementType: 'labels',
-                stylers: [{ visibility: 'off' }]
-            }
-        ]
-    };
+    map = L.map('map').setView([factoryLat, factoryLng], 16);
 
-    map = new google.maps.Map(document.getElementById('map'), mapOptions);
+    // Add OpenStreetMap tiles
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
 
     // Add factory marker
-    factoryMarker = new google.maps.Marker({
-        position: { lat: factoryLat, lng: factoryLng },
-        map: map,
-        title: 'Factory Location',
-        icon: {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 12,
-            fillColor: '#dc3545',
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 3
-        }
+    const factoryIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: '<div style="background-color: #dc3545; width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
     });
+
+    factoryMarker = L.marker([factoryLat, factoryLng], { icon: factoryIcon })
+        .addTo(map)
+        .bindPopup('<strong>Factory Location</strong><br>Check-in radius: ' + maxDistance + ' meters');
 
     // Add distance circle (10 meters radius)
-    distanceCircle = new google.maps.Circle({
-        map: map,
-        center: { lat: factoryLat, lng: factoryLng },
+    distanceCircle = L.circle([factoryLat, factoryLng], {
         radius: maxDistance,
+        color: '#07C160',
         fillColor: '#07C160',
         fillOpacity: 0.2,
-        strokeColor: '#07C160',
-        strokeOpacity: 0.8,
-        strokeWeight: 2
-    });
-
-    // Factory info window
-    const factoryInfoWindow = new google.maps.InfoWindow({
-        content: '<div style="padding: 10px;"><strong>Factory Location</strong><br>Check-in radius: ' + maxDistance + ' meters</div>'
-    });
-
-    factoryMarker.addListener('click', function() {
-        factoryInfoWindow.open(map, factoryMarker);
-    });
+        weight: 2
+    }).addTo(map);
 }
 
 // Update map with user location
@@ -427,51 +391,41 @@ function updateUserLocationOnMap(lat, lng) {
 
     // Remove existing user marker if any
     if (userMarker) {
-        userMarker.setMap(null);
+        map.removeLayer(userMarker);
     }
 
     // Add user marker
-    userMarker = new google.maps.Marker({
-        position: { lat: lat, lng: lng },
-        map: map,
-        title: 'Your Location',
-        icon: {
-            path: google.maps.SymbolPath.CIRCLE,
-            scale: 10,
-            fillColor: '#07C160',
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 3
-        },
-        animation: google.maps.Animation.DROP
+    const userIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: '<div style="background-color: #07C160; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
     });
 
+    userMarker = L.marker([lat, lng], { icon: userIcon })
+        .addTo(map)
+        .bindPopup('<strong>Your Location</strong>');
+
     // Center map on user location
-    map.setCenter({ lat: lat, lng: lng });
+    map.setView([lat, lng], 16);
 
     // Draw line between user and factory
     const lineCoordinates = [
-        { lat: lat, lng: lng },
-        { lat: factoryLat, lng: factoryLng }
+        [lat, lng],
+        [factoryLat, factoryLng]
     ];
 
-    const line = new google.maps.Polyline({
-        path: lineCoordinates,
-        geodesic: true,
-        strokeColor: '#666',
-        strokeOpacity: 0.6,
-        strokeWeight: 2
-    });
-
-    line.setMap(map);
+    L.polyline(lineCoordinates, {
+        color: '#666',
+        weight: 2,
+        opacity: 0.6
+    }).addTo(map);
 }
 
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize map if Google Maps API is loaded
-    if (typeof google !== 'undefined' && google.maps) {
-        initMap();
-    }
+    // Initialize Leaflet map
+    initMap();
 
     // Get location when page loads
     getUserLocation();
