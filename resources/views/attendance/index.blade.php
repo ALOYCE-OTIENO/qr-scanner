@@ -197,16 +197,20 @@
                     <div class="col-md-6">
                         @if(!$attendance->check_out_time)
                             @if(auth()->user()->isAdmin())
-                            <form method="POST" action="{{ route('attendance.check-out') }}">
+                            <form method="POST" action="{{ route('attendance.check-out') }}" id="checkOutForm">
                                 @csrf
                                 <input type="hidden" name="attendance_id" value="{{ $attendance->id }}">
+                                <input type="hidden" name="latitude" id="checkOutLatitude">
+                                <input type="hidden" name="longitude" id="checkOutLongitude">
                                 <button type="submit" class="btn btn-warning btn-lg w-100">
                                     <i class="bi bi-box-arrow-right"></i> Check Out
                                 </button>
                             </form>
                             @else
-                            <form method="POST" action="{{ route('attendance.check-out') }}">
+                            <form method="POST" action="{{ route('attendance.check-out') }}" id="checkOutForm">
                                 @csrf
+                                <input type="hidden" name="latitude" id="checkOutLatitude">
+                                <input type="hidden" name="longitude" id="checkOutLongitude">
                                 <button type="submit" class="btn btn-wecom-primary w-100">
                                     <i class="bi bi-box-arrow-right"></i> Check Out
                                 </button>
@@ -231,11 +235,13 @@
                         @endif
                     </p>
                     <div id="distanceDisplay"></div>
-                    <form method="POST" action="{{ route('attendance.check-in') }}">
+                    <form method="POST" action="{{ route('attendance.check-in') }}" id="checkInForm">
                         @csrf
                         @if(auth()->user()->isAdmin())
                         <input type="hidden" name="employee_id" value="{{ $employee->id }}">
                         @endif
+                        <input type="hidden" name="latitude" id="checkInLatitude">
+                        <input type="hidden" name="longitude" id="checkInLongitude">
                         <button type="submit" class="btn btn-wecom-primary btn-lg px-5">
                             <i class="bi bi-box-arrow-in-right"></i> Check In
                         </button>
@@ -283,8 +289,12 @@ function getUserLocation() {
                     lat: position.coords.latitude,
                     lng: position.coords.longitude
                 };
-                document.getElementById('latitude').value = userLocation.lat;
-                document.getElementById('longitude').value = userLocation.lng;
+
+                // Update all hidden inputs
+                const latInputs = document.querySelectorAll('input[name="latitude"]');
+                const lngInputs = document.querySelectorAll('input[name="longitude"]');
+                latInputs.forEach(input => input.value = userLocation.lat);
+                lngInputs.forEach(input => input.value = userLocation.lng);
 
                 const distance = calculateDistance(userLocation.lat, userLocation.lng, factoryLat, factoryLng);
                 updateLocationDisplay(distance, userLocation.lat, userLocation.lng);
@@ -470,8 +480,8 @@ document.addEventListener('DOMContentLoaded', function() {
     setInterval(getUserLocation, 30000); // Every 30 seconds
 
     // Add location data to check-in/check-out forms
-    const checkInForm = document.querySelector('form[action*="check-in"]');
-    const checkOutForm = document.querySelector('form[action*="check-out"]');
+    const checkInForm = document.getElementById('checkInForm');
+    const checkOutForm = document.getElementById('checkOutForm');
 
     if (checkInForm) {
         checkInForm.addEventListener('submit', function(e) {
@@ -484,18 +494,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         return false;
                     }
                 }
-                // Add location fields to form
-                const latInput = document.createElement('input');
-                latInput.type = 'hidden';
-                latInput.name = 'latitude';
-                latInput.value = userLocation.lat;
-                checkInForm.appendChild(latInput);
-
-                const lngInput = document.createElement('input');
-                lngInput.type = 'hidden';
-                lngInput.name = 'longitude';
-                lngInput.value = userLocation.lng;
-                checkOutForm.appendChild(lngInput);
+                // Location is already in hidden inputs
+            } else {
+                if (!confirm('Unable to get your location. Continue without location data?')) {
+                    e.preventDefault();
+                    return false;
+                }
             }
         });
     }
@@ -511,18 +515,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         return false;
                     }
                 }
-                // Add location fields to form
-                const latInput = document.createElement('input');
-                latInput.type = 'hidden';
-                latInput.name = 'latitude';
-                latInput.value = userLocation.lat;
-                checkOutForm.appendChild(latInput);
-
-                const lngInput = document.createElement('input');
-                lngInput.type = 'hidden';
-                lngInput.name = 'longitude';
-                lngInput.value = userLocation.lng;
-                checkOutForm.appendChild(lngInput);
+                // Location is already in hidden inputs
+            } else {
+                if (!confirm('Unable to get your location. Continue without location data?')) {
+                    e.preventDefault();
+                    return false;
+                }
             }
         });
     }
